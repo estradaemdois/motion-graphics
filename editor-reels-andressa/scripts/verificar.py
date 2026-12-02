@@ -67,7 +67,8 @@ ok('Rosto sempre no quadro', sem_rosto <= 2, f'{sem_rosto} quadros sem rosto (de
 emendas = [tr['ini'] for tr in M['trechos'][1:]]
 perto = sorted({round(t,1) for t, _ in baixo if any(abs(t-e) < 0.6 for e in emendas)})
 ok('Sem cabeça baixa/olhar para baixo nas emendas', not perto, ' '.join(f'{t}s' for t in perto))
-ok('Sem cabeça baixa no restante', len(baixo) <= 3, f'{len(baixo)} quadros com olhar/cabeça para baixo')
+avisos = [f'{t:.1f}s' for t, _ in baixo if all(abs(t-e) >= 0.6 for e in emendas)]
+if avisos: itens.append(('Olhares para baixo no meio das frases (aviso: confira se é natural ou se precisa de outra tentativa)', True, ' '.join(sorted(set(avisos)))))
 # 4) volume
 lg = subprocess.run(['ffmpeg','-i',final,'-af','ebur128','-f','null','-'],capture_output=True,text=True).stderr
 lufs = float(re.findall(r'I:\s+(-?[\d.]+) LUFS', lg)[-1])

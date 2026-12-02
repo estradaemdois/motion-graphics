@@ -30,7 +30,10 @@ def energia_db(x, sr=16000, passo=0.02):
 def normalizar(t):
     t = unicodedata.normalize('NFD', t.lower())
     t = ''.join(c for c in t if unicodedata.category(c) != 'Mn')
-    return re.sub(r'[^a-z0-9 ]', ' ', t).split()
+    t = re.sub(r'[^a-z0-9 ]', ' ', t).split()
+    return [NUM.get(x, x) for x in t]
+
+NUM = {'1':'um','2':'dois','3':'tres','4':'quatro','5':'cinco','6':'seis','7':'sete','8':'oito','9':'nove','10':'dez','uma':'um'}
 
 def carregar(p):
     with open(p, encoding='utf-8') as f: return json.load(f)
