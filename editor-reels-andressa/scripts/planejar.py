@@ -105,13 +105,13 @@ def rosto_fino(src, a, b, ref_pitch, ultimo=False):
     return ruim
 
 _modelo = None
-def transcrever_trecho(src, a, b):
+def transcrever_trecho(src, a, b, pista=None):
     global _modelo
     if _modelo is None:
         from faster_whisper import WhisperModel
         _modelo = WhisperModel('medium', device='cpu', compute_type='int8')
     x = audio_mono(src, a, b-a)
-    segs, _ = _modelo.transcribe(x, language='pt', word_timestamps=True, vad_filter=False)
+    segs, _ = _modelo.transcribe(x, language='pt', word_timestamps=True, vad_filter=False, initial_prompt=pista)
     return [dict(p=w.word.strip(), a=round(a+w.start,3), b=round(a+w.end,3), conf=round(w.probability,3)) for s_ in segs for w in s_.words]
 
 def silencios(E, passo, a, b, minimo=0.5):
@@ -138,6 +138,11 @@ if __name__ == '__main__':
     for n, f in enumerate(frases):
         alvo = normalizar(f.replace('*',''))
         cands = candidatos(W, alvo); avals = []
+        if not cands:
+            # não achou: transcreve de novo com o roteiro como pista (ex.: "Pendulei" ouvido como "Tendo em lei")
+            sub = transcrever_trecho(A['fonte'], 0, A['info']['dur'], pista=f.replace('*',''))
+            base = len(W); W.extend(sub)
+            cands = [(r, i+base, j+base) for r, i, j in candidatos(sub, alvo)]
         # tentativa com pausa longa no meio pode ser duas tentativas emendadas pela transcrição: testa o que vem depois da pausa
         extra = []
         for r, i, j in cands:
