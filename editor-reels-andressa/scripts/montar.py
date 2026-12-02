@@ -18,9 +18,10 @@ frases = [p for p in P['frases'] if 'corte' in p]
 tmp = os.path.join(pasta,'tmp'); os.makedirs(tmp, exist_ok=True)
 
 # ---------- luz: corrige exposição, contraste e saturação a partir das medidas ----------
-gamma = min(1.25, max(0.85, math.log(0.5)/math.log(max(0.05, L['media'])))) if L['media'] < 0.45 or L['media'] > 0.58 else 1.0
-contraste = 1.06 if (L['p98']-L['p2']) < 0.8 else 1.0
-sat = 1.08 if L['sat'] < 0.22 else (0.96 if L['sat'] > 0.4 else 1.02)
+# no eq do ffmpeg, gamma > 1 CLAREIA. Alvo: brilho médio perto de 0,45 (rosto bem iluminado)
+gamma = min(1.35, max(0.85, math.log(max(0.05, L['media']))/math.log(0.45))) if L['media'] < 0.40 or L['media'] > 0.58 else 1.0
+contraste = 1.0 if L['media'] < 0.40 else (1.04 if (L['p98']-L['p2']) < 0.8 else 1.0)
+sat = 1.06 if L['sat'] < 0.22 else (0.96 if L['sat'] > 0.4 else 1.02)
 LUZ = f"eq=gamma={gamma:.3f}:contrast={contraste}:saturation={sat}"
 
 # ---------- tempos de cada trecho na saída ----------
