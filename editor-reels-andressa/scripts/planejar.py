@@ -29,7 +29,8 @@ def candidatos(W, alvo):
             janela = [x for x in flat[i:j] if x]
             r = difflib.SequenceMatcher(None, janela, alvo).ratio()
             # o começo e o fim precisam bater com o roteiro
-            if r >= 0.72 and janela[0] == alvo[0] and janela[-1] == alvo[-1]:
+            parecido = lambda a, b: a == b or difflib.SequenceMatcher(None, a, b).ratio() >= 0.75
+            if r >= 0.72 and parecido(janela[0], alvo[0]) and parecido(janela[-1], alvo[-1]):
                 res.append((r, i, j))
     res.sort(key=lambda x: (-x[0], x[1]))
     escolhidos = []
@@ -45,7 +46,11 @@ def gagueira(W, i, j, alvo):
     conf = statistics.mean([w['conf'] for w in W[i:j]]) if j > i else 0
     # pausas longas no meio da frase também contam (hesitação)
     pausas = sum(1 for a, b in zip(W[i:j], W[i+1:j]) if b['a']-a['b'] > 0.7) + len(silencios(_E, _P, W[i]['a'], W[j-1]['b']))
-    return dict(repeticoes=reps, extras=len(extras), muletas=muletas, confianca=round(conf,2), pausas=pausas)
+    # palavra curta que dura demais = hesitação ("é......") mesmo quando o ruído de fundo esconde o silêncio
+    esticada = round(sum(max(0, (w['b']-w['a']) - (0.45 + 0.09*len(normalizar(w['p'])[0] if normalizar(w['p']) else ''))) for w in W[i:j]), 2)
+    sil = silencios(_E, _P, W[i]['a'], W[j-1]['b'], minimo=0.35)
+    pausa_seg = round(sum(b-a for a, b in sil), 2)
+    return dict(repeticoes=reps, extras=len(extras), muletas=muletas, confianca=round(conf,2), pausas=pausas, pausa_seg=pausa_seg, esticada=esticada)
 
 def rosto_em(R, a, b):
     return [r for r in R if a <= r['t'] <= b]
@@ -148,13 +153,13 @@ if __name__ == '__main__':
             a, b = W[i]['a'], W[j-1]['b']
             g = gagueira(W, i, j, alvo)
             rs = rosto_em(R, a, b); baixo = sum(olhando_baixo(x, pitch_ref) for x in rs)/max(1, len(rs))
-            nota = r*100 - g['repeticoes']*12 - g['muletas']*8 - g['extras']*3 - g['pausas']*6 - baixo*40 + g['confianca']*5 + ordem*0.5
+            nota = r*100 - g['pausa_seg']*10 - g['esticada']*15 - g['repeticoes']*12 - g['muletas']*8 - g['extras']*3 - g['pausas']*6 - baixo*40 + g['confianca']*5 + ordem*0.5
             avals.append(dict(nota=round(nota,1), semelhanca=round(r,2), i=i, j=j, a=a, b=b, texto=' '.join(w['p'] for w in W[i:j]), olhando_baixo=round(baixo,2), **g))
         if not avals:
             relatorio.append(f'## ⚠️ Frase {n+1} NÃO encontrada: "{f}"\n'); plano.append(dict(frase=f, erro='nao_encontrada')); continue
         melhor = max(avals, key=lambda x: x['nota'])
         relatorio.append(f'## Frase {n+1}: "{f}"\n' + '\n'.join(
-            f"- {'✅' if c is melhor else '  '} {c['a']:.2f}–{c['b']:.2f}s nota {c['nota']} · \"{c['texto']}\" · repetições {c['repeticoes']}, muletas {c['muletas']}, pausas {c['pausas']}, olhando p/ baixo {int(c['olhando_baixo']*100)}%" for c in avals) + '\n')
+            f"- {'✅' if c is melhor else '  '} {c['a']:.2f}–{c['b']:.2f}s nota {c['nota']} · \"{c['texto']}\" · repetições {c['repeticoes']}, muletas {c['muletas']}, pausas {c['pausas']} ({c['pausa_seg']}s), hesitação {c['esticada']}s, olhando p/ baixo {int(c['olhando_baixo']*100)}%" for c in avals) + '\n')
         plano.append(dict(frase=f, take=melhor))
     # cortes: início/fim pela voz, congelamento antes de abaixar a cabeça
     usados = [p for p in plano if 'take' in p]

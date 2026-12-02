@@ -25,22 +25,27 @@ while True:
     n += 1
     if ultima is not None:
         pts = lambda ids: np.array([[ultima[i].x*W, ultima[i].y*H] for i in ids], np.int32)
-        mask = np.zeros((H, W), np.uint8); cv2.fillPoly(mask, [pts(OVAL)], 255)
+        oval = pts(OVAL); x, y, w, h = cv2.boundingRect(oval)
+        esc = max(w, h)
+        mask = np.zeros((H, W), np.uint8); cv2.fillPoly(mask, [oval], 255)
+        mask = cv2.erode(mask, np.ones((3, 3), np.uint8), iterations=max(1, esc//60))
         for g in OLHOS_BOCA: cv2.fillPoly(mask, [cv2.convexHull(pts(g))], 0)
-        ycc = cv2.cvtColor(img, cv2.COLOR_RGB2YCrCb)
-        pele = cv2.inRange(ycc, (40, 133, 77), (255, 180, 135))
-        mask = cv2.bitwise_and(mask, pele)
-        mask = cv2.GaussianBlur(mask, (0, 0), 9).astype(np.float32)/255
-        x, y, w, h = cv2.boundingRect(pts(OVAL)); x, y = max(0, x-20), max(0, y-20); w, h = min(W-x, w+40), min(H-y, h+40)
+        mask = cv2.GaussianBlur(mask, (0, 0), max(6, esc/22)).astype(np.float32)/255
+        x, y = max(0, x-30), max(0, y-30); w, h = min(W-x, w+60), min(H-y, h+60)
         roi = img[y:y+h, x:x+w]
-        lisa = cv2.bilateralFilter(roi, 0, 28, 7)
-        # vermelhidão: puxa o canal a* (vermelho) da pele em direção ao neutro
-        lab = cv2.cvtColor(lisa, cv2.COLOR_RGB2LAB).astype(np.float32)
-        mm = mask[y:y+h, x:x+w] > 0.5
+        d = max(5, int(esc/45)) | 1
+        lisa = cv2.bilateralFilter(roi, d, 24, d*2)
+        # devolve um pouco da textura fina para não "plastificar"
+        detalhe = roi.astype(np.float32) - cv2.GaussianBlur(roi, (0, 0), 1.2).astype(np.float32)
+        lisa = np.clip(lisa.astype(np.float32) + detalhe*0.35, 0, 255)
+        # vermelhidão: reduz só o excesso de vermelho em relação à mediana da pele, de forma contínua
+        lab = cv2.cvtColor(lisa.astype(np.uint8), cv2.COLOR_RGB2LAB).astype(np.float32)
+        mm = mask[y:y+h, x:x+w] > 0.6
         if mm.any():
             med = float(np.median(lab[..., 1][mm]))
-            lab[..., 1] = lab[..., 1] - VERM*np.maximum(0, lab[..., 1]-med) - VERM*0.25*np.maximum(0, med-140)
-        lisa = cv2.cvtColor(np.clip(lab, 0, 255).astype(np.uint8), cv2.COLOR_LAB2RGB)
+            excesso = np.clip(lab[..., 1]-med, 0, None)
+            lab[..., 1] -= VERM*excesso
+        lisa = cv2.cvtColor(np.clip(lab, 0, 255).astype(np.uint8), cv2.COLOR_LAB2RGB).astype(np.float32)
         m = mask[y:y+h, x:x+w, None]*FORCA
-        img[y:y+h, x:x+w] = (roi*(1-m) + lisa*m).astype(np.uint8)
+        img[y:y+h, x:x+w] = np.clip(roi*(1-m) + lisa*m, 0, 255).astype(np.uint8)
     sys.stdout.buffer.write(img.tobytes())

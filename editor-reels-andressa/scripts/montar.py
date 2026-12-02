@@ -11,6 +11,7 @@ FPS, OW, OH, ZMAX = 30, 1080, 1920, 0.05
 args = sys.argv[1:]; pasta = args[0]
 PELE = None if '--sem-pele' in args else (float(args[args.index('--pele')+1]) if '--pele' in args else 0.55)
 VERM = float(args[args.index('--vermelhidao')+1]) if '--vermelhidao' in args else 0.35
+SEM_ASS = '--sem-assinatura' in args
 A = carregar(os.path.join(pasta,'analise.json')); P = carregar(os.path.join(pasta,'plano.json'))
 src = A['fonte']; info = A['info']; L = A['luz']
 frases = [p for p in P['frases'] if 'corte' in p]
@@ -79,9 +80,12 @@ for k, tr in enumerate(trechos):
     f = f"[{base+k}]format=rgba,fade=t=in:st={ent:.3f}:d=0.3:alpha=1"
     if k < N-1: f += f",fade=t=out:st={sai-0.25:.3f}:d=0.25:alpha=1"
     fc.append(f + f"[c{k}]"); fc.append(f"[{lv}][c{k}]overlay[o{k}]"); lv = f'o{k}'
-ins += ['-loop','1','-t',f'{TOTAL:.3f}','-i',f'{tmp}/assinatura.png']
-fc.append(f"[{base+N}]format=rgba,fade=t=in:st={TOTAL-2.6:.3f}:d=0.6:alpha=1[sg]")
-fc.append(f"[{lv}][sg]overlay,fade=t=in:st=0:d=0.25,fade=t=out:st={TOTAL-0.4:.3f}:d=0.4,format=yuv420p[vo]")
+if SEM_ASS:
+    fc.append(f"[{lv}]fade=t=in:st=0:d=0.25,fade=t=out:st={TOTAL-0.4:.3f}:d=0.4,format=yuv420p[vo]")
+else:
+    ins += ['-loop','1','-t',f'{TOTAL:.3f}','-i',f'{tmp}/assinatura.png']
+    fc.append(f"[{base+N}]format=rgba,fade=t=in:st={TOTAL-2.6:.3f}:d=0.6:alpha=1[sg]")
+    fc.append(f"[{lv}][sg]overlay,fade=t=in:st=0:d=0.25,fade=t=out:st={TOTAL-0.4:.3f}:d=0.4,format=yuv420p[vo]")
 # áudio: corta graves de vento/trânsito, reduz ruído de fundo, padroniza volume (−14 LUFS)
 limpa = f"highpass=f=80,afftdn=nf=-28:nr=10,afade=t=out:st={TOTAL-0.5:.3f}:d=0.5"
 fc.append(f"[{la}]{limpa},loudnorm=I=-14:TP=-1.5:LRA=11,aresample=48000[ao]")
